@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 
 
 class DataProcessor(ABC):
-    """"""
+    """base model class for all processors"""
     def __init__(self) -> None:
         """tracking processed items, queued items and 'rank' unique ID"""
         self.total_processed: int = 0
@@ -33,14 +33,16 @@ class DataProcessor(ABC):
 
 
 class NumericProcessor(DataProcessor):
+    """class inheriting from parent but specifying its own methods"""
     def validate(self, data: typing.Any) -> bool:
+        """checking data types appropriate for a numeric proc"""
         if isinstance(data, (int, float)):
             return True
-        return isinstance(data, list) and len(data) > 0 and\
-            all(isinstance(i, (int, float)) for i in data)
+        return (isinstance(data, list) and len(data) > 0 and
+                all(isinstance(i, (int, float)) for i in data))
 
     def ingest(self, data: typing.Any) -> None:
-        """"""
+        """once data is validated it here it gets added to the data_buffer"""
         if not self.validate(data):
             raise ValueError("Improper numeric data")
         elements = data if isinstance(data, list) else [data]
@@ -51,15 +53,16 @@ class NumericProcessor(DataProcessor):
 
 
 class TextProcessor(DataProcessor):
-    """"""
+    """child class inheriting from base parent with its own methods"""
     def validate(self, data: typing.Any) -> bool:
-        """"""
+        """checking data types"""
         if isinstance(data, str):
             return True
-        return isinstance(data, list) and \
-            len(data) > 0 and all(isinstance(i, str) for i in data)
+        return (isinstance(data, list) and len(data) > 0 and
+                all(isinstance(i, str) for i in data))
 
     def ingest(self, data: typing.Any) -> None:
+        """adds data to data buffer after validation"""
         if not self.validate(data):
             raise ValueError("Improper text data")
         elements = data if isinstance(data, list) else [data]
@@ -70,15 +73,19 @@ class TextProcessor(DataProcessor):
 
 
 class LogProcessor(DataProcessor):
+    """child class inheriting from base parent with its own methods"""
     def _is_valid_dict(self, d: typing.Any) -> bool:
         """checking if data is a dict"""
         if not isinstance(d, dict):
             return False
         has_level = "log_level" in d
         has_message = "log_message" in d
-        return has_level and has_message
+        return (has_level and has_message and
+                isinstance(d["log_level"], str) and
+                isinstance(d["log_message"], str))
 
     def validate(self, data: typing.Any) -> bool:
+        """checks data type of logs via helper _is_valid_dict function"""
         if self._is_valid_dict(data):
             return True
         if isinstance(data, list) and len(data) > 0:
@@ -86,6 +93,7 @@ class LogProcessor(DataProcessor):
         return False
 
     def ingest(self, data: typing.Any) -> None:
+        """implements its own way to ingest this type of data"""
         if not self.validate(data):
             raise ValueError("Improper log data")
         elements = data if isinstance(data, list) else [data]
@@ -96,7 +104,7 @@ class LogProcessor(DataProcessor):
             self._rank_counter += 1
 
 
-class DataStream():
+class DataStream:
     """takes data of any type and routes"""
     def __init__(self) -> None:
         """list to store registered processor objects"""
@@ -140,7 +148,7 @@ if __name__ == "__main__":
     num_proc = NumericProcessor()
     stream.register_processor(num_proc)
     batch = [
-        'Hello World',
+        'Hello world',
         [3.14, -1, 2.71],
         [
             {'log_level': 'WARNING', 'log_message':

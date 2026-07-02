@@ -1,10 +1,16 @@
-""" """
+"""
+polymorphic data streaming
+Ducktyping - typing.Protocol makes it so that any class with a method
+named as X will be considered as inheriting it
+its the opposite of nominal typing where the inheritance must
+be explicit Child(Parent)
+"""
 import typing
 from abc import abstractmethod, ABC
 
 
 class DataProcessor(ABC):
-    """"""
+    """base blueprint for all data procs"""
     def __init__(self) -> None:
         """tracking processed items, queued items and 'rank' unique ID"""
         self.total_processed: int = 0
@@ -29,14 +35,16 @@ class DataProcessor(ABC):
 
 
 class NumericProcessor(DataProcessor):
+    """defining proc for numbers with its own validate and ingest methods"""
     def validate(self, data: typing.Any) -> bool:
+        """checking that the data is of the correct type"""
         if isinstance(data, (int, float)):
             return True
-        return isinstance(data, list) and len(data) > 0 and\
-            all(isinstance(i, (int, float)) for i in data)
+        return (isinstance(data, list) and len(data) > 0 and
+                all(isinstance(i, (int, float)) for i in data))
 
     def ingest(self, data: typing.Any) -> None:
-        """"""
+        """once validated the data is appended to data buffer"""
         if not self.validate(data):
             raise ValueError("Improper numeric data")
         elements = data if isinstance(data, list) else [data]
@@ -47,15 +55,16 @@ class NumericProcessor(DataProcessor):
 
 
 class TextProcessor(DataProcessor):
-    """"""
+    """defining proc for text with its own validate and ingest methods"""
     def validate(self, data: typing.Any) -> bool:
-        """"""
+        """checking that the data is of the correct type"""
         if isinstance(data, str):
             return True
-        return isinstance(data, list) and \
-            len(data) > 0 and all(isinstance(i, str) for i in data)
+        return (isinstance(data, list) and len(data) > 0 and
+                all(isinstance(i, str) for i in data))
 
     def ingest(self, data: typing.Any) -> None:
+        """once validated the data is appended to data buffer"""
         if not self.validate(data):
             raise ValueError("Improper text data")
         elements = data if isinstance(data, list) else [data]
@@ -66,8 +75,9 @@ class TextProcessor(DataProcessor):
 
 
 class LogProcessor(DataProcessor):
+    """defining proc for logs with its own validate and ingest methods"""
     def _is_valid_dict(self, d: typing.Any) -> bool:
-        """checking if data is a dict"""
+        """validation helper to see if the data includes a log"""
         if not isinstance(d, dict):
             return False
         has_level = "log_level" in d
@@ -75,6 +85,7 @@ class LogProcessor(DataProcessor):
         return has_level and has_message
 
     def validate(self, data: typing.Any) -> bool:
+        """checking that the data is of the correct type"""
         if self._is_valid_dict(data):
             return True
         if isinstance(data, list) and len(data) > 0:
@@ -82,6 +93,7 @@ class LogProcessor(DataProcessor):
         return False
 
     def ingest(self, data: typing.Any) -> None:
+        """once validated the data is appended to data buffer"""
         if not self.validate(data):
             raise ValueError("Improper log data")
         elements = data if isinstance(data, list) else [data]
@@ -92,7 +104,18 @@ class LogProcessor(DataProcessor):
             self._rank_counter += 1
 
 
-class DataStream():
+class ExportPlugin(typing.Protocol):
+    """
+    blueprint for all format exports
+    by ducktyping any process_output defined like this will
+    be admitted even if it is not explicitely declared in
+    each class
+    """
+    def process_output(self, data: list[tuple[int, str]]) -> None:
+        ...
+
+
+class DataStream:
     """takes data of any type and routes, updated with output pipeline"""
     def __init__(self) -> None:
         """list to store registered processor objects"""
@@ -117,7 +140,7 @@ class DataStream():
 
     def print_processors_stats(self) -> None:
         """data from all procs"""
-        print("== DataStream statistics ==")
+        print("\n== DataStream statistics ==")
         if not self.processors:
             print("No processor found, no data")
             return
@@ -136,18 +159,12 @@ class DataStream():
             plugin.process_output(extracted)
 
 
-class ExportPlugin(typing.Protocol):
-    """blueprint for all format epxorts"""
-    def process_output(self, data: list[tuple[int, str]]) -> None:
-        ...
-
-
 class CSVExportPlugin:
     """tuples into raw CSV strings"""
     def process_output(self, data: list[tuple[int, str]]) -> None:
         if not data:
             return
-        print("CV Output:")
+        print("CSV Output:")
         csv_str = ",".join(item[1] for item in data)
         print(csv_str)
 
@@ -165,10 +182,10 @@ class JSONExportPlugin:
 
 if __name__ == "__main__":
     print("=== Code Nexus - Data Stream ===\n")
-    print("Initialize Data Stream...\n")
+    print("Initialize Data Stream...")
     stream = DataStream()
     stream.print_processors_stats()
-    print("\nRegistering  Processors")
+    print("\nRegistering Processors")
     num_proc = NumericProcessor()
     text_proc = TextProcessor()
     log_proc = LogProcessor()
@@ -176,7 +193,7 @@ if __name__ == "__main__":
     stream.register_processor(text_proc)
     stream.register_processor(log_proc)
     batch = [
-        'Hello World',
+        'Hello world',
         [3.14, -1, 2.71],
         [
             {'log_level': 'WARNING', 'log_message':
@@ -186,23 +203,25 @@ if __name__ == "__main__":
         42,
         ['Hi', 'five']
             ]
-    print("Send 3 processed data from each processor to a CSV plugin:")
+    print(f"\nSend first batch of data on stream: {batch}")
     stream.process_stream(batch)
     stream.print_processors_stats()
     csv_plugin = CSVExportPlugin()
-    stream.output_pipeline(3,csv_plugin)
+    print("\nSend 3 processed data from each processor to a CSV plugin:")
+    stream.output_pipeline(3, csv_plugin)
     stream.print_processors_stats()
-    print("\nSend another batch of data:")
     batch_2 = [
             21,
             ['I love AI', 'LLMs are wonderful', 'Stay healthy'],
             [
                 {'log_level': 'ERROR', 'log_message': '500 server crash'},
-                {'log_level': 'NOTICE', 'log_message': 'Certificate expires'}
+                {'log_level': 'NOTICE',
+                    'log_message': 'Certificate expires in 10 days'}
             ],
             [32, 42, 64, 84, 128, 168],
             'World hello'
             ]
+    print(f"\nSend another batch of data: {batch_2}")
     stream.process_stream(batch_2)
     stream.print_processors_stats()
     print("\nSend 5 processed data from each processor to a JSON plugin:")

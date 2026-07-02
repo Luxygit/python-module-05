@@ -37,7 +37,7 @@ class DataProcessor(ABC):
             raise IndexError("No data available to output")
         item = self._data_storage.pop(0)
         result = (self._total_processed - len(self._data_storage) - 1, item)
-        return (result)
+        return result
 
 
 class NumericProcessor(DataProcessor):
@@ -140,11 +140,11 @@ if __name__ == "__main__":
     n_proc = NumericProcessor()
     print("\nTesting Numeric Processor...")
     print(f"Trying to validate input '42': {n_proc.validate(42)}")
-    print(f"Trying to validate input 'Hello': {n_proc.validate("Hello")}")
+    print(f"Trying to validate input 'Hello': {n_proc.validate('Hello')}")
     try:
         print("Test invalid ingestion of string 'foo'"
               " without prior validation:")
-        n_proc.ingest("foo")
+        n_proc.ingest("foo")  # type: ignore
     except ValueError as e:
         print(f"Got exception: {e}")
     print("Processing data: [1, 2, 3, 4, 5]")
